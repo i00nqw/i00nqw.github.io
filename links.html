@@ -100,6 +100,38 @@
   img { max-width: 100%; height: auto; display: block; }
   a { color: inherit; }
 
+  /* Sleek TikTok In-App Browser Helper Banner (shown ONLY inside BytedanceWebview/TikTok) */
+  .tiktok-tip-bar[hidden] { display: none; }
+  .tiktok-tip-bar {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
+    background: linear-gradient(90deg, #120f08 0%, #241a08 50%, #120f08 100%);
+    border-bottom: 1px solid rgba(255, 217, 112, 0.55);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  }
+  .tiktok-tip-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    max-width: 640px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 217, 112, 0.12);
+    border: 1px solid rgba(255, 217, 112, 0.52);
+    color: var(--gold-hi);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-align: center;
+  }
+
   /* Sticky Top Header matching backpackascendancy.com */
   .site-header {
     position: sticky;
@@ -835,6 +867,9 @@
 </style>
 </head>
 <body class="no-sheet">
+  <div class="tiktok-tip-bar" id="tiktok-tip-bar" role="note" hidden>
+    <span class="tiktok-tip-pill">Tip: Tap &#8943; top-right -&gt; Open in browser for instant 1-tap store install &#8599;</span>
+  </div>
   <header class="site-header">
     <div class="nav-inner">
       <a class="brand-link" href="https://backpackascendancy.com/" data-store="website" data-source="links_page">
@@ -1078,10 +1113,8 @@
       var playSource = cleanSrc || 'tiktok';
 
       var iosHttpsUrl = 'https://apps.apple.com/app/apple-store/id6812382747?pt=129461723&ct=' + encodeURIComponent(campaignTag) + '&mt=8';
-      var iosAppSchemeUrl = 'itms-apps://apps.apple.com/app/apple-store/id6812382747?pt=129461723&ct=' + encodeURIComponent(campaignTag) + '&mt=8';
       var playReferrer = encodeURIComponent('utm_source=' + playSource + '&utm_medium=bio&utm_campaign=links_page');
       var playHttpsUrl = 'https://play.google.com/store/apps/details?id=com.backpackascendancy.game&referrer=' + playReferrer;
-      var playIntentUrl = 'intent://details?id=com.backpackascendancy.game&referrer=' + playReferrer + '#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=' + encodeURIComponent(playHttpsUrl) + ';end';
 
       if (cleanSrc) {
         var iosLinks = document.querySelectorAll('a[data-ios-link="true"]');
@@ -1096,6 +1129,11 @@
 
       var osParam = (params.get('os') || '').toLowerCase();
       var ua = navigator.userAgent || '';
+      var isTikTokWebView = /BytedanceWebview|TikTok|musical_ly|trill/i.test(ua);
+      var tipBar = document.getElementById('tiktok-tip-bar');
+      if (tipBar && isTikTokWebView) {
+        tipBar.hidden = false;
+      }
       var detectedIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       var detectedAndroid = !detectedIOS && /Android/i.test(ua);
 
@@ -1160,55 +1198,19 @@
         });
       }
 
-      function openIosBreakout() {
-        var settled = false;
-        var fallbackTimer = setTimeout(function () {
-          if (settled || document.hidden) return;
-          settled = true;
-          cleanup();
-          window.location.href = iosHttpsUrl;
-        }, 600);
-        function cancelFallback() {
-          settled = true;
-          clearTimeout(fallbackTimer);
-          cleanup();
-        }
-        function onVisibility() {
-          if (document.hidden) cancelFallback();
-        }
-        function cleanup() {
-          document.removeEventListener('visibilitychange', onVisibility);
-          window.removeEventListener('pagehide', cancelFallback);
-        }
-        document.addEventListener('visibilitychange', onVisibility);
-        window.addEventListener('pagehide', cancelFallback, { once: true });
-        window.location.href = iosAppSchemeUrl;
-      }
-
-      function handleClick(event, isAux) {
+      function handleClick(event) {
         var anchor = event.target && event.target.closest ? event.target.closest('a[data-store]') : null;
         if (!anchor) return;
         var store = anchor.getAttribute('data-store');
         var source = anchor.getAttribute('data-source') || 'links_page';
         emitStoreAnalytics(store, source);
-
-        if (isAux || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        if (store === 'android' && detectedAndroid) {
-          event.preventDefault();
-          window.location.href = playIntentUrl;
-        } else if (store === 'ios' && detectedIOS) {
-          event.preventDefault();
-          openIosBreakout();
-        }
       }
 
       document.addEventListener('click', function (event) {
-        handleClick(event, false);
+        handleClick(event);
       }, true);
       document.addEventListener('auxclick', function (event) {
-        if (event && event.button === 1) handleClick(event, true);
+        if (event && event.button === 1) handleClick(event);
       }, true);
     })();
   </script>
